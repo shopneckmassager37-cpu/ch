@@ -29,6 +29,17 @@ const PACKAGE_MAX_GUESTS = 30;
 const PACKAGE_MIN_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MIN_GUESTS;
 const PACKAGE_MAX_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MAX_GUESTS + 20;
 
+// One-week-only Thanksgiving menu — package.js switches to this
+// automatically when the selected delivery date is 2026-11-27, and back to
+// the regular package for every other date. Fixed menu (no salad/fish
+// choices), just the base price plus an optional per-person brisket add-on.
+// Safe to delete this block once Thanksgiving 2026 has passed.
+const THANKSGIVING_PACKAGE_NAME = 'Chefaleh Thanksgiving Shabbat Menu';
+const THANKSGIVING_MIN_GUESTS = 6;
+const THANKSGIVING_BRISKET_PER_PERSON = 25;
+const THANKSGIVING_MIN_PRICE = PACKAGE_PRICE_PER_PERSON * THANKSGIVING_MIN_GUESTS;
+const THANKSGIVING_MAX_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MAX_GUESTS + THANKSGIVING_BRISKET_PER_PERSON * PACKAGE_MAX_GUESTS;
+
 // "Complete Your Shabbat Table" items (also from package.html) are regular
 // menu items at a flat discount — accept either the full catalog price or
 // exactly this discounted price, never anything else.
@@ -179,6 +190,12 @@ export default async function handler(req, res) {
       const clientPrice = parseFloat(item?.price);
       if (!Number.isFinite(clientPrice) || clientPrice < PACKAGE_MIN_PRICE || clientPrice > PACKAGE_MAX_PRICE) {
         return res.status(400).json({ error: 'Invalid Shabbat/Chag Dinner package price' });
+      }
+      price = Math.round(clientPrice * 100) / 100;
+    } else if (item?.name === THANKSGIVING_PACKAGE_NAME) {
+      const clientPrice = parseFloat(item?.price);
+      if (!Number.isFinite(clientPrice) || clientPrice < THANKSGIVING_MIN_PRICE || clientPrice > THANKSGIVING_MAX_PRICE) {
+        return res.status(400).json({ error: 'Invalid Thanksgiving menu price' });
       }
       price = Math.round(clientPrice * 100) / 100;
     } else {

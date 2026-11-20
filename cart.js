@@ -199,6 +199,9 @@ function getSelectedDeliveryDate() {
 function selectDrawerDate(iso) {
   localStorage.setItem(DELIVERY_DATE_KEY, iso);
   renderDrawerDateOptions();
+  // Lets a page re-render content that depends on the chosen Friday (e.g.
+  // package.js swapping in a date-specific menu) without a full reload.
+  if (typeof window.onDeliveryDateChanged === 'function') window.onDeliveryDateChanged();
 }
 
 function renderDrawerDateOptions() {
