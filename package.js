@@ -49,31 +49,32 @@ const REGULAR_INCLUDED_LIST = [
   'Fresh Fruit Platter',
 ];
 
-// One-week-only Thanksgiving menu — active automatically when the selected
-// delivery Friday is Nov 27, 2026 (checkThanksgivingMode() below), and only
-// then. Any other date renders the regular PACKAGE above, unchanged. Fixed
-// menu, no salad/fish choices — just the base per-person price plus an
-// optional per-person brisket add-on. Safe to delete this block (and its
-// render branches further down) once Thanksgiving 2026 has passed.
-const THANKSGIVING = {
-  date: '2026-11-27',
-  name: 'Chefaleh Thanksgiving Shabbat Menu',
-  minGuests: 6,
-  brisketAddOnPerPerson: 25,
+// One-week-only holiday menu — active automatically when the selected
+// delivery Friday matches SPECIAL_MENU.date below, and only then. Any other
+// date renders the regular PACKAGE above, unchanged. Swap this one object's
+// content for the next holiday menu; remove it (and the specialMenuMode
+// branches further down) if you want to tidy up once its date has passed —
+// harmless to leave, since it just stops matching any future Friday.
+const SPECIAL_MENU = {
+  date: '2026-12-04',
+  name: 'Chefaleh Chanukah Shabbat Menu',
+  minGuests: 4,
+  includeSaladChoice: true, // reuses the regular "choose 4 salads/dips" step as-is
+  includedMain: 'Honey-Garlic Roasted Chicken',
   includedList: [
     "Za'atar Kubaneh Challah",
-    'Signature Hummus',
-    'Roasted Eggplant & Red Pepper Salad',
-    'Apple & Red Cabbage Slaw with Apple Cider Vinaigrette',
-    'Shaved Fennel & Orange Salad with Parsley-Lemon Vinaigrette',
-    'Roasted Salmon with Lemon, White Wine & Capers',
-    'Herb-Roasted Turkey with Sage & Thyme Challah Stuffing and Turkey Gravy',
-    'Roasted Garlic Mashed Potatoes',
-    'Roasted Butternut Squash & Green Beans with Lemon & Thyme',
-    'Homemade Orange-Cranberry Sauce',
-    'Fresh Fruit Salad',
+    'Choice of 4 dips/salads, 8 oz each',
+    'Honey-Garlic Roasted Chicken (or upgrade to brisket)',
+    'Orange-Thyme Roasted Carrots',
+    'Persian Rice',
+    'Fresh Fruit Platter',
   ],
-  includedNote: 'This fixed menu replaces the usual Shabbat/Chag Dinner for Friday, November 27 only. Add the slow-braised brisket below for +$25/person.',
+  includedNote: 'This fixed menu (with your choice of 4 dips/salads) replaces the usual Shabbat/Chag Dinner for Friday, December 4 only.',
+  upgrades: [
+    { id: 'brisket', label: 'Texas BBQ-Braised Brisket', sub: 'Replaces the honey-garlic chicken', perPerson: 25, replacesMain: true },
+    { id: 'latkes', label: 'Crispy Potato & Onion Latkes', sub: 'Roasted garlic-lemon aioli, apple compote', perPerson: 10 },
+    { id: 'sufganiyot', label: 'Mini Raspberry Sufganiyot', sub: 'Dusted with powdered sugar', perPerson: 10 },
+  ],
 };
 
 // ── State ──
@@ -83,16 +84,16 @@ let selectedSalads = new Set();
 let selectedFish = PACKAGE.includedFishOptions[0];
 let extraProteins = []; // add-on proteins beyond the included main, full menu price, duplicates allowed
 let extraSoups = [];    // add-on soups, full menu price, duplicates allowed
-let thanksgivingMode = false;
-let thanksgivingBrisket = false;
+let specialMenuMode = false;
+let selectedUpgrades = new Set();
 
-function checkThanksgivingMode() {
+function checkSpecialMenuMode() {
   const selected = typeof getSelectedDeliveryDate === 'function' ? getSelectedDeliveryDate() : null;
-  thanksgivingMode = !!selected && toISODate(selected) === THANKSGIVING.date;
+  specialMenuMode = !!selected && toISODate(selected) === SPECIAL_MENU.date;
 }
-checkThanksgivingMode();
+checkSpecialMenuMode();
 
-function minGuestsNow() { return thanksgivingMode ? THANKSGIVING.minGuests : PACKAGE.minGuests; }
+function minGuestsNow() { return specialMenuMode ? SPECIAL_MENU.minGuests : PACKAGE.minGuests; }
 
 let guestCount = minGuestsNow();
 
@@ -124,9 +125,15 @@ function upgradeTotal() {
   return u ? u.price : 0;
 }
 
+function specialUpgradesPerPerson() {
+  let total = 0;
+  SPECIAL_MENU.upgrades.forEach(u => { if (selectedUpgrades.has(u.id)) total += u.perPerson; });
+  return total;
+}
+
 function packageTotal() {
-  if (thanksgivingMode) {
-    return PACKAGE.pricePerPerson * guestCount + (thanksgivingBrisket ? THANKSGIVING.brisketAddOnPerPerson * guestCount : 0);
+  if (specialMenuMode) {
+    return PACKAGE.pricePerPerson * guestCount + specialUpgradesPerPerson() * guestCount;
   }
   return PACKAGE.pricePerPerson * guestCount + upgradeTotal();
 }
@@ -154,56 +161,66 @@ function decrementGuests() {
   renderAll();
 }
 
-// ── Thanksgiving mode ──
+// ── Special menu mode ──
 function applyModeDisplay() {
   const nameEl = document.getElementById('pkg-name');
-  if (nameEl) nameEl.textContent = thanksgivingMode ? THANKSGIVING.name : PACKAGE.name;
+  if (nameEl) nameEl.textContent = specialMenuMode ? SPECIAL_MENU.name : PACKAGE.name;
 
   const subtitleEl = document.getElementById('pkg-subtitle');
   if (subtitleEl) {
-    subtitleEl.textContent = thanksgivingMode
-      ? `$${PACKAGE.pricePerPerson} Per Person · ${THANKSGIVING.minGuests}-Person Minimum · Friday, November 27 Only`
+    subtitleEl.textContent = specialMenuMode
+      ? `$${PACKAGE.pricePerPerson} Per Person · ${SPECIAL_MENU.minGuests}-Person Minimum · This Week Only`
       : `$${PACKAGE.pricePerPerson} Per Person · ${PACKAGE.minGuests}-Person Minimum`;
   }
 
   const descEl = document.getElementById('pkg-description');
   if (descEl) {
-    descEl.textContent = thanksgivingMode
-      ? 'A special fixed Thanksgiving Shabbat menu, prepared fresh and delivered for Friday, November 27 only.'
+    descEl.textContent = specialMenuMode
+      ? 'A special fixed holiday menu, prepared fresh and delivered this Friday only.'
       : "A complete Chefaleh Shabbat/Chag table, prepared fresh and delivered Friday. Includes Chaya's Fluffy Challah, four house salads, your choice of tilapia, Honey-Ginger Roasted Chicken, Jasmine Rice with Scallions, Sesame-Garlic Green Beans and a fresh fruit platter.";
   }
 
   const includedTitle = document.getElementById('pkg-included-title');
-  if (includedTitle) includedTitle.textContent = thanksgivingMode ? 'The Thanksgiving Shabbat Menu Includes' : 'Every Shabbat/Chag Dinner Comes With';
+  if (includedTitle) includedTitle.textContent = specialMenuMode ? 'The Chanukah Shabbat Menu Includes' : 'Every Shabbat/Chag Dinner Comes With';
 
   const includedList = document.getElementById('pkg-included-list');
   if (includedList) {
-    includedList.innerHTML = (thanksgivingMode ? THANKSGIVING.includedList : REGULAR_INCLUDED_LIST)
+    includedList.innerHTML = (specialMenuMode ? SPECIAL_MENU.includedList : REGULAR_INCLUDED_LIST)
       .map(t => `<p>— ${esc(t)}</p>`).join('');
   }
 
   const includedNote = document.getElementById('pkg-included-note');
   if (includedNote) {
-    includedNote.textContent = thanksgivingMode
-      ? THANKSGIVING.includedNote
+    includedNote.textContent = specialMenuMode
+      ? SPECIAL_MENU.includedNote
       : 'Not included: babka, grape juice or soup. Chicken soup, extra protein and anything else from the menu are available as add-ons below.';
   }
 
   const stepSalads = document.getElementById('step-salads');
-  if (stepSalads) stepSalads.classList.toggle('hidden', thanksgivingMode);
+  if (stepSalads) stepSalads.classList.toggle('hidden', specialMenuMode && !SPECIAL_MENU.includeSaladChoice);
   const stepFish = document.getElementById('step-fish');
-  if (stepFish) stepFish.classList.toggle('hidden', thanksgivingMode);
+  if (stepFish) stepFish.classList.toggle('hidden', specialMenuMode);
   const stepAddons = document.getElementById('step-addons');
-  if (stepAddons) stepAddons.classList.toggle('hidden', thanksgivingMode);
-  const stepTgiving = document.getElementById('step-tgiving-addon');
-  if (stepTgiving) stepTgiving.classList.toggle('hidden', !thanksgivingMode);
+  if (stepAddons) stepAddons.classList.toggle('hidden', specialMenuMode);
+  const stepSpecial = document.getElementById('step-special-upgrades');
+  if (stepSpecial) stepSpecial.classList.toggle('hidden', !specialMenuMode);
 
-  const briskBtn = document.getElementById('tgiving-brisket-btn');
-  if (briskBtn) briskBtn.classList.toggle('active', thanksgivingBrisket);
+  if (specialMenuMode) renderSpecialUpgrades();
 }
 
-function toggleThanksgivingBrisket() {
-  thanksgivingBrisket = !thanksgivingBrisket;
+function renderSpecialUpgrades() {
+  const el = document.getElementById('special-upgrade-picks');
+  if (!el) return;
+  el.innerHTML = SPECIAL_MENU.upgrades.map(u => `
+    <div class="pick pick-mini text-center${selectedUpgrades.has(u.id) ? ' active' : ''}" onclick="toggleSpecialUpgrade('${escJs(u.id)}')">
+      <div class="pick-label" style="font-size:1.05rem">${esc(u.label)}</div>
+      <div class="pick-suf">${esc(u.sub)} &middot; +${fmt(u.perPerson)}/person</div>
+    </div>`).join('');
+}
+
+function toggleSpecialUpgrade(id) {
+  if (selectedUpgrades.has(id)) selectedUpgrades.delete(id);
+  else selectedUpgrades.add(id);
   renderAll();
 }
 
@@ -298,10 +315,12 @@ function renderSummary() {
   if (el) el.textContent = fmt(packageTotal());
 
   const lines = [];
-  if (thanksgivingMode) {
-    if (thanksgivingBrisket) {
-      lines.push({ label: `Brisket add-on (${guestCount} &times; $${THANKSGIVING.brisketAddOnPerPerson})`, amt: THANKSGIVING.brisketAddOnPerPerson * guestCount });
-    }
+  if (specialMenuMode) {
+    SPECIAL_MENU.upgrades.forEach(u => {
+      if (selectedUpgrades.has(u.id)) {
+        lines.push({ label: `${u.label} (${guestCount} &times; $${u.perPerson})`, amt: u.perPerson * guestCount });
+      }
+    });
   } else {
     const fishUpgrade = selectedFishUpgrade();
     if (fishUpgrade) lines.push({ label: `${fishUpgrade.name} upgrade`, amt: fishUpgrade.price });
@@ -316,7 +335,7 @@ function renderSummary() {
 
   const extrasEl = document.getElementById('pkg-extras-summary');
   if (extrasEl) {
-    const hasExtras = !thanksgivingMode && (extraProteins.length || extraSoups.length);
+    const hasExtras = !specialMenuMode && (extraProteins.length || extraSoups.length);
     if (hasExtras) {
       const rows = [
         ...extraProteins.map(n => `<div class="sum-row"><span class="sum-label">Add-on: ${esc(n)}</span><span class="sum-val">${fmt(productPrice(PACKAGE.mainsCategorySlug, n))}</span></div>`),
@@ -338,10 +357,12 @@ function renderSummary() {
 }
 
 function renderAll() {
-  checkThanksgivingMode();
+  checkSpecialMenuMode();
   applyModeDisplay();
   renderGuests();
-  if (!thanksgivingMode) {
+  if (specialMenuMode) {
+    if (SPECIAL_MENU.includeSaladChoice) renderSalads();
+  } else {
     renderSalads();
     renderFish();
     renderSoupAddOn();
@@ -363,7 +384,8 @@ function selectFish(name) { selectedFish = name; renderAll(); }
 // ── Add package to cart as a single line item ──
 function addPackageToCart() {
   const errEl = document.getElementById('pkg-error');
-  if (!thanksgivingMode && selectedSalads.size !== PACKAGE.saladCount) {
+  const needsSaladValidation = !specialMenuMode || SPECIAL_MENU.includeSaladChoice;
+  if (needsSaladValidation && selectedSalads.size !== PACKAGE.saladCount) {
     errEl.textContent = `Please choose exactly ${PACKAGE.saladCount} salads (${selectedSalads.size} chosen).`;
     errEl.classList.remove('hidden');
     document.getElementById('salad-picks').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -375,13 +397,15 @@ function addPackageToCart() {
   lines.push(`Guests: ${guestCount}`);
 
   let cartName = PACKAGE.name;
-  if (thanksgivingMode) {
-    cartName = THANKSGIVING.name;
-    lines.push('Fixed Thanksgiving Shabbat Menu (Friday, November 27 only)');
-    if (thanksgivingBrisket) {
-      const briskTotal = THANKSGIVING.brisketAddOnPerPerson * guestCount;
-      lines.push(`Add-on: Slow-Braised Brisket (+$${THANKSGIVING.brisketAddOnPerPerson}/person × ${guestCount} = ${fmt(briskTotal)})`);
-    }
+  if (specialMenuMode) {
+    cartName = SPECIAL_MENU.name;
+    if (SPECIAL_MENU.includeSaladChoice) lines.push(`Salads: ${Array.from(selectedSalads).join(', ')}`);
+    const mainUpgrade = SPECIAL_MENU.upgrades.find(u => u.replacesMain && selectedUpgrades.has(u.id));
+    lines.push(`Main: ${mainUpgrade ? mainUpgrade.label + ' (replaces ' + SPECIAL_MENU.includedMain + ', +$' + mainUpgrade.perPerson + '/person)' : SPECIAL_MENU.includedMain + ' (included)'}`);
+    SPECIAL_MENU.upgrades.filter(u => !u.replacesMain && selectedUpgrades.has(u.id)).forEach(u => {
+      const amt = u.perPerson * guestCount;
+      lines.push(`Add-on: ${u.label} (+$${u.perPerson}/person × ${guestCount} = ${fmt(amt)})`);
+    });
   } else {
     const fishUpgrade = selectedFishUpgrade();
     lines.push(`Salads: ${Array.from(selectedSalads).join(', ')}`);
@@ -391,7 +415,7 @@ function addPackageToCart() {
 
   addItem(cartName, packageTotal(), `Serves ${guestCount}`, lines.join('\n'), false, [], []);
 
-  if (!thanksgivingMode) {
+  if (!specialMenuMode) {
     extraProteins.forEach(name => {
       addItem(name, productPrice(PACKAGE.mainsCategorySlug, name), 'Add-on · Shabbat/Chag Dinner', '', false, [], []);
     });
@@ -403,8 +427,8 @@ function addPackageToCart() {
   // Reset selections for a second package, if they want one.
   selectedSalads = new Set();
   selectedFish = PACKAGE.includedFishOptions[0];
-  thanksgivingBrisket = false;
-  checkThanksgivingMode();
+  selectedUpgrades = new Set();
+  checkSpecialMenuMode();
   guestCount = minGuestsNow();
   extraProteins = [];
   extraSoups = [];

@@ -1,7 +1,7 @@
 import { createHmac } from 'crypto';
 import { Resend } from 'resend';
 import { sbAdminFetch } from '../lib/supabaseAdmin.js';
-import { classifyAddress, getZoneFees, applyDriverTipDiscount } from '../lib/deliveryZones.js';
+import { classifyAddress, getZoneFees } from '../lib/deliveryZones.js';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -29,16 +29,20 @@ const PACKAGE_MAX_GUESTS = 30;
 const PACKAGE_MIN_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MIN_GUESTS;
 const PACKAGE_MAX_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MAX_GUESTS + 20;
 
-// One-week-only Thanksgiving menu — package.js switches to this
-// automatically when the selected delivery date is 2026-11-27, and back to
-// the regular package for every other date. Fixed menu (no salad/fish
-// choices), just the base price plus an optional per-person brisket add-on.
-// Safe to delete this block once Thanksgiving 2026 has passed.
-const THANKSGIVING_PACKAGE_NAME = 'Chefaleh Thanksgiving Shabbat Menu';
-const THANKSGIVING_MIN_GUESTS = 6;
-const THANKSGIVING_BRISKET_PER_PERSON = 25;
-const THANKSGIVING_MIN_PRICE = PACKAGE_PRICE_PER_PERSON * THANKSGIVING_MIN_GUESTS;
-const THANKSGIVING_MAX_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MAX_GUESTS + THANKSGIVING_BRISKET_PER_PERSON * PACKAGE_MAX_GUESTS;
+// One-week-only holiday menu — package.js switches to this automatically
+// when the selected delivery date matches SPECIAL_MENU.date there (currently
+// 2026-12-04, Chanukah), and back to the regular package for every other
+// date. Same base per-person price, 4-guest minimum, plus up to three
+// per-person upgrades that can combine (brisket, latkes, sufganiyot — see
+// package.js for the per-upgrade prices). Keep MAX_UPGRADE_PER_PERSON equal
+// to the sum of every upgrade's per-person price so large orders with all
+// of them don't get rejected. Update this block (name, guests, upgrade
+// total) for the next holiday menu.
+const SPECIAL_MENU_NAME = 'Chefaleh Chanukah Shabbat Menu';
+const SPECIAL_MENU_MIN_GUESTS = 4;
+const SPECIAL_MENU_MAX_UPGRADE_PER_PERSON = 25 + 10 + 10; // brisket + latkes + sufganiyot
+const SPECIAL_MENU_MIN_PRICE = PACKAGE_PRICE_PER_PERSON * SPECIAL_MENU_MIN_GUESTS;
+const SPECIAL_MENU_MAX_PRICE = PACKAGE_PRICE_PER_PERSON * PACKAGE_MAX_GUESTS + SPECIAL_MENU_MAX_UPGRADE_PER_PERSON * PACKAGE_MAX_GUESTS;
 
 // "Complete Your Shabbat Table" items (also from package.html) are regular
 // menu items at a flat discount — accept either the full catalog price or
@@ -157,17 +161,15 @@ export default async function handler(req, res) {
   if (!zoneInfo) {
     return res.status(500).json({ error: 'Delivery zone pricing not configured' });
   }
-  // A driver tip discounts the delivery fee dollar-for-dollar down to a $20
-  // floor (zones already at or below that floor — Zone 1 free, Zone 2 $20 —
-  // are unaffected either way).
-  const delivery = applyDriverTipDiscount(zoneInfo.fee, driverTip);
+  // The delivery fee is always exactly the zone's flat fee — tips are kept
+  // fully separate and never reduce it, regardless of how large the tip is.
+  const delivery = zoneInfo.fee;
   const zoneNum = zoneResult.zoneNum;
   const distanceMiles = zoneResult.distanceMiles !== null && zoneResult.distanceMiles !== undefined
     ? Math.round(zoneResult.distanceMiles * 10) / 10
     : null;
   // The label always reflects our own recomputed zone, never whatever the client sent.
-  const discountNote = delivery < zoneInfo.fee ? ` · tip discount −$${(zoneInfo.fee - delivery).toFixed(2)}` : '';
-  const zoneLabel = `${zoneInfo.label} (${delivery === 0 ? 'Free' : '$' + delivery.toFixed(2)})${distanceMiles !== null ? ` · ${distanceMiles} mi` : ''}${discountNote}`;
+  const zoneLabel = `${zoneInfo.label} (${delivery === 0 ? 'Free' : '$' + delivery.toFixed(2)})${distanceMiles !== null ? ` · ${distanceMiles} mi` : ''}`;
 
   // Recompute the subtotal/tax server-side from real menu prices — never trust client-sent prices.
   let catalog;
@@ -192,10 +194,10 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Invalid Shabbat/Chag Dinner package price' });
       }
       price = Math.round(clientPrice * 100) / 100;
-    } else if (item?.name === THANKSGIVING_PACKAGE_NAME) {
+    } else if (item?.name === SPECIAL_MENU_NAME) {
       const clientPrice = parseFloat(item?.price);
-      if (!Number.isFinite(clientPrice) || clientPrice < THANKSGIVING_MIN_PRICE || clientPrice > THANKSGIVING_MAX_PRICE) {
-        return res.status(400).json({ error: 'Invalid Thanksgiving menu price' });
+      if (!Number.isFinite(clientPrice) || clientPrice < SPECIAL_MENU_MIN_PRICE || clientPrice > SPECIAL_MENU_MAX_PRICE) {
+        return res.status(400).json({ error: 'Invalid Chanukah menu price' });
       }
       price = Math.round(clientPrice * 100) / 100;
     } else {
