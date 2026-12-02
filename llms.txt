@@ -1,6 +1,6 @@
 # Chefaleh
 
-> Chefaleh is an ORB certified kosher private chef and Shabbat catering service delivering fresh Friday meals across South Florida.
+> Chefaleh is a private chef and Shabbat catering service, certified kosher by North Beach Jewish Kosher (https://www.nbjewish.org), delivering fresh Friday meals across South Florida.
 
 Chefaleh prepares small-batch kosher Shabbat meals, event catering and private chef style menus with Israeli and Mediterranean influences. Orders placed by Thursday at 2:00 PM Miami time are scheduled for Friday delivery between 3:00 and 5:00 PM.
 
@@ -16,7 +16,7 @@ Chefaleh prepares small-batch kosher Shabbat meals, event catering and private c
 
 - Name: Chefaleh
 - Service: Kosher Shabbat catering, Friday delivery and event catering
-- Certification: ORB certified kosher
+- Certification: Certified kosher by North Beach Jewish Kosher (https://www.nbjewish.org)
 - Phone: +1 305 985 0770
 - Address: 1622 NE 205th Terrace, Miami, FL 33179
 - Primary service areas: Miami Beach, Surfside, Bal Harbour, North Bay Village, Aventura, Sunny Isles Beach, North Miami Beach, Hollywood, Hallandale Beach, Fort Lauderdale, Pompano Beach and Boca Raton
